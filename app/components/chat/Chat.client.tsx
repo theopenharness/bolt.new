@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react';
-import type { Message } from 'ai';
-import { useChat } from 'ai/react';
+import { TextStreamChatTransport, type UIMessage } from 'ai';
+import { useChat } from '@ai-sdk/react';
 import { useAnimate } from 'framer-motion';
 import { memo, useEffect, useRef, useState } from 'react';
 import { cssTransition, toast, ToastContainer } from 'react-toastify';
@@ -60,8 +60,8 @@ export function Chat() {
 }
 
 interface ChatProps {
-  initialMessages: Message[];
-  storeMessageHistory: (messages: Message[]) => Promise<void>;
+  initialMessages: UIMessage[];
+  storeMessageHistory: (messages: UIMessage[]) => Promise<void>;
 }
 
 export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProps) => {
@@ -75,8 +75,9 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
 
   const [animationScope, animate] = useAnimate();
 
-  const { messages, isLoading, input, handleInputChange, setInput, stop, append } = useChat({
-    api: '/api/chat',
+  const [input, setInput] = useState('');
+  const { messages, status, stop, sendMessage: submitMessage } = useChat({
+    transport: new TextStreamChatTransport({ api: '/api/chat' }),
     onError: (error) => {
       logger.error('Request failed\n\n', error);
       toast.error('There was an error processing your request');
@@ -84,8 +85,9 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
     onFinish: () => {
       logger.debug('Finished streaming');
     },
-    initialMessages,
+    messages: initialMessages,
   });
+  const isLoading = status === 'submitted' || status === 'streaming';
 
   const { enhancingPrompt, promptEnhanced, enhancePrompt, resetEnhancer } = usePromptEnhancer();
   const { parsedMessages, parseMessages } = useMessageParser();
@@ -178,7 +180,7 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
        * manually reset the input and we'd have to manually pass in file attachments. However, those
        * aren't relevant here.
        */
-      append({ role: 'user', content: `${diff}\n\n${_input}` });
+      void submitMessage({ text: `${diff}\n\n${_input}` });
 
       /**
        * After sending a new message we reset all modifications since the model
@@ -186,7 +188,7 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
        */
       workbenchStore.resetAllFileModifications();
     } else {
-      append({ role: 'user', content: _input });
+      void submitMessage({ text: _input });
     }
 
     setInput('');
@@ -211,7 +213,7 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
       sendMessage={sendMessage}
       messageRef={messageRef}
       scrollRef={scrollRef}
-      handleInputChange={handleInputChange}
+      handleInputChange={(event) => setInput(event.target.value)}
       handleStop={abort}
       messages={messages.map((message, i) => {
         if (message.role === 'user') {
@@ -220,7 +222,9 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
 
         return {
           ...message,
-          content: parsedMessages[i] || '',
+          parts: message.parts.map((part) =>
+            part.type === 'text' ? { ...part, text: parsedMessages[i] || '' } : part,
+          ),
         };
       })}
       enhancePrompt={() => {

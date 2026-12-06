@@ -16,7 +16,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
   try {
     const options: StreamingOptions = {
       toolChoice: 'none',
-      onFinish: async ({ text: content, finishReason }) => {
+      onEnd: async ({ text: content, finishReason }) => {
         if (finishReason !== 'length') {
           return stream.close();
         }
@@ -29,18 +29,18 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
 
         console.log(`Reached max token limit (${MAX_TOKENS}): Continuing message (${switchesLeft} switches left)`);
 
-        messages.push({ role: 'assistant', content });
-        messages.push({ role: 'user', content: CONTINUE_PROMPT });
+        messages.push({ id: crypto.randomUUID(), role: 'assistant', parts: [{ type: 'text', text: content }] });
+        messages.push({ id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: CONTINUE_PROMPT }] });
 
         const result = await streamText(messages, context.cloudflare.env, options);
 
-        return stream.switchSource(result.toAIStream());
+        return stream.switchSource(result.textStream.pipeThrough(new TextEncoderStream()));
       },
     };
 
     const result = await streamText(messages, context.cloudflare.env, options);
 
-    stream.switchSource(result.toAIStream());
+    stream.switchSource(result.textStream.pipeThrough(new TextEncoderStream()));
 
     return new Response(stream.readable, {
       status: 200,
