@@ -3,13 +3,24 @@ import { MAX_RESPONSE_SEGMENTS, MAX_TOKENS } from '~/lib/.server/llm/constants';
 import { CONTINUE_PROMPT } from '~/lib/.server/llm/prompts';
 import { streamText, type Messages, type StreamingOptions } from '~/lib/.server/llm/stream-text';
 import SwitchableStream from '~/lib/.server/llm/switchable-stream';
+import { isAIProvider, type AIProvider } from '~/lib/llm/provider';
 
 export async function action(args: ActionFunctionArgs) {
   return chatAction(args);
 }
 
 async function chatAction({ context, request }: ActionFunctionArgs) {
-  const { messages } = await request.json<{ messages: Messages }>();
+  const { messages, provider: requestedProvider } = await request.json<{
+    messages: Messages;
+    provider?: unknown;
+  }>();
+
+  const provider: AIProvider | undefined =
+    requestedProvider === undefined ? 'ollama' : isAIProvider(requestedProvider) ? requestedProvider : undefined;
+
+  if (!provider) {
+    return new Response('Unsupported AI provider.', { status: 400 });
+  }
 
   const stream = new SwitchableStream();
 
@@ -32,13 +43,13 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
         messages.push({ id: crypto.randomUUID(), role: 'assistant', parts: [{ type: 'text', text: content }] });
         messages.push({ id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: CONTINUE_PROMPT }] });
 
-        const result = await streamText(messages, context.cloudflare.env, options);
+        const result = await streamText(messages, context.cloudflare.env, options, provider);
 
         return stream.switchSource(result.textStream.pipeThrough(new TextEncoderStream()));
       },
     };
 
-    const result = await streamText(messages, context.cloudflare.env, options);
+    const result = await streamText(messages, context.cloudflare.env, options, provider);
 
     stream.switchSource(result.textStream.pipeThrough(new TextEncoderStream()));
 

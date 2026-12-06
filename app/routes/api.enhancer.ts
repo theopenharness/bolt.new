@@ -1,5 +1,6 @@
 import { type ActionFunctionArgs } from '@remix-run/cloudflare';
 import { streamText } from '~/lib/.server/llm/stream-text';
+import { isAIProvider, type AIProvider } from '~/lib/llm/provider';
 import { stripIndents } from '~/utils/stripIndent';
 
 export async function action(args: ActionFunctionArgs) {
@@ -7,7 +8,17 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 async function enhancerAction({ context, request }: ActionFunctionArgs) {
-  const { message } = await request.json<{ message: string }>();
+  const { message, provider: requestedProvider } = await request.json<{
+    message: string;
+    provider?: unknown;
+  }>();
+
+  const provider: AIProvider | undefined =
+    requestedProvider === undefined ? 'ollama' : isAIProvider(requestedProvider) ? requestedProvider : undefined;
+
+  if (!provider) {
+    return new Response('Unsupported AI provider.', { status: 400 });
+  }
 
   try {
     const result = await streamText(
@@ -27,6 +38,8 @@ async function enhancerAction({ context, request }: ActionFunctionArgs) {
         },
       ],
       context.cloudflare.env,
+      undefined,
+      provider,
     );
 
     return new Response(result.textStream.pipeThrough(new TextEncoderStream()), {

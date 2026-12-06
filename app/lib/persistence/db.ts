@@ -113,7 +113,12 @@ export async function getNextId(db: IDBDatabase): Promise<string> {
     const request = store.getAllKeys();
 
     request.onsuccess = () => {
-      const highestId = request.result.reduce((cur, acc) => Math.max(+cur, +acc), 0);
+      const highestId = request.result.reduce<number>((highest, key) => {
+        const numericId = Number(key);
+
+        return Number.isSafeInteger(numericId) && numericId > highest ? numericId : highest;
+      }, 0);
+
       resolve(String(+highestId + 1));
     };
 

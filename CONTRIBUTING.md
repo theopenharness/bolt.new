@@ -70,6 +70,15 @@ OLLAMA_MODEL=qwen2.5-coder:7b
 
 For endpoints that require authentication, set `OLLAMA_API_KEY`. The configured endpoint must be reachable from the server running Bolt. For a deployed Worker, `localhost` refers to the Worker runtime, so configure a reachable Ollama endpoint instead.
 
+OpenRouter is also available from the provider selector in the prompt box. To use it, add an OpenRouter API key and choose a model in `.env.local`:
+
+```env
+OPENROUTER_API_KEY=your-openrouter-api-key
+OPENROUTER_MODEL=openai/gpt-4o-mini
+```
+
+The endpoint defaults to `https://openrouter.ai/api/v1`. Set `OPENROUTER_BASE_URL` only when using a compatible custom endpoint. The OpenRouter key is required only when OpenRouter is selected.
+
 Optionally, you can set the debug level:
 
 ```

@@ -1,11 +1,18 @@
 import { cloudflareDevProxyVitePlugin as remixCloudflareDevProxy, vitePlugin as remixVitePlugin } from '@remix-run/dev';
+import { cwd, env as processEnv } from 'node:process';
 import UnoCSS from 'unocss/vite';
-import { defineConfig, type ViteDevServer } from 'vite';
+import { defineConfig, loadEnv, type ViteDevServer } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { optimizeCssModules } from 'vite-plugin-optimize-css-modules';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig((config) => {
+  const modelEnv = loadEnv(config.mode, cwd(), ['OLLAMA_', 'OPENROUTER_']);
+
+  for (const [key, value] of Object.entries(modelEnv)) {
+    processEnv[key] ??= value;
+  }
+
   return {
     build: {
       target: 'esnext',
@@ -14,6 +21,7 @@ export default defineConfig((config) => {
       nodePolyfills({
         include: ['path', 'buffer'],
       }),
+      ignoreChromeDevToolsDiscoveryPlugin(),
       config.mode !== 'test' && remixCloudflareDevProxy(),
       remixVitePlugin({
         future: {
@@ -29,6 +37,27 @@ export default defineConfig((config) => {
     ],
   };
 });
+
+function ignoreChromeDevToolsDiscoveryPlugin() {
+  return {
+    name: 'ignore-chrome-devtools-discovery',
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.split('?')[0] !== '/.well-known/appspecific/com.chrome.devtools.json') {
+          next();
+
+          return;
+        }
+
+        // Chrome probes this optional file for automatic DevTools workspaces.
+        // Return a quiet 404 instead of asking Chrome to connect to local files.
+        res.statusCode = 404;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.end();
+      });
+    },
+  };
+}
 
 function chrome129IssuePlugin() {
   return {

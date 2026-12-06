@@ -7,6 +7,7 @@ import { Workbench } from '~/components/workbench/Workbench.client';
 import { classNames } from '~/utils/classNames';
 import { Messages } from './Messages.client';
 import { SendButton } from './SendButton.client';
+import { isAIProvider, type AIProvider } from '~/lib/llm/provider';
 
 import styles from './BaseChat.module.scss';
 
@@ -25,6 +26,8 @@ interface BaseChatProps {
   sendMessage?: (event: React.UIEvent, messageInput?: string) => void;
   handleInputChange?: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
   enhancePrompt?: () => void;
+  provider?: AIProvider;
+  onProviderChange?: (provider: AIProvider) => void;
 }
 
 const EXAMPLE_PROMPTS = [
@@ -54,6 +57,8 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
       handleInputChange,
       enhancePrompt,
       handleStop,
+      provider = 'ollama',
+      onProviderChange = () => undefined,
     },
     ref,
   ) => {
@@ -151,6 +156,23 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                   </ClientOnly>
                   <div className="flex justify-between text-sm p-4 pt-2">
                     <div className="flex gap-1 items-center">
+                      <label className="sr-only" htmlFor="ai-provider">
+                        AI provider
+                      </label>
+                      <select
+                        id="ai-provider"
+                        aria-label="AI provider"
+                        value={provider}
+                        onChange={(event) => {
+                          if (isAIProvider(event.target.value)) {
+                            onProviderChange(event.target.value);
+                          }
+                        }}
+                        className="max-w-36 cursor-pointer rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 px-2 py-1 text-xs text-bolt-elements-textSecondary focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive"
+                      >
+                        <option value="ollama">Ollama (local)</option>
+                        <option value="openrouter">OpenRouter</option>
+                      </select>
                       <IconButton
                         title="Enhance prompt"
                         disabled={input.length === 0 || enhancingPrompt}

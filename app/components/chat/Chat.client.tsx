@@ -2,10 +2,11 @@ import { useStore } from '@nanostores/react';
 import { TextStreamChatTransport, type UIMessage } from 'ai';
 import { useChat } from '@ai-sdk/react';
 import { useAnimate } from 'framer-motion';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { cssTransition, toast, ToastContainer } from 'react-toastify';
 import { useMessageParser, usePromptEnhancer, useShortcuts, useSnapScroll } from '~/lib/hooks';
 import { useChatHistory } from '~/lib/persistence';
+import { isAIProvider, type AIProvider } from '~/lib/llm/provider';
 import { chatStore } from '~/lib/stores/chat';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { fileModificationsToHTML } from '~/utils/diff';
@@ -68,6 +69,32 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
   useShortcuts();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [provider, setProvider] = useState<AIProvider>('ollama');
+  const providerRef = useRef(provider);
+
+  useEffect(() => {
+    try {
+      const savedProvider = window.localStorage.getItem('bolt.aiProvider');
+
+      if (isAIProvider(savedProvider)) {
+        providerRef.current = savedProvider;
+        setProvider(savedProvider);
+      }
+    } catch {
+      // Use Ollama when browser storage is unavailable.
+    }
+  }, []);
+
+  const changeProvider = (nextProvider: AIProvider) => {
+    providerRef.current = nextProvider;
+    setProvider(nextProvider);
+
+    try {
+      window.localStorage.setItem('bolt.aiProvider', nextProvider);
+    } catch {
+      // Keep the current selection for this session when browser storage is unavailable.
+    }
+  };
 
   const [chatStarted, setChatStarted] = useState(initialMessages.length > 0);
 
@@ -76,8 +103,18 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
   const [animationScope, animate] = useAnimate();
 
   const [input, setInput] = useState('');
+  const transport = useMemo(
+    () =>
+      new TextStreamChatTransport({
+        api: '/api/chat',
+        prepareSendMessagesRequest: ({ messages }) => ({
+          body: { messages, provider: providerRef.current },
+        }),
+      }),
+    [],
+  );
   const { messages, status, stop, sendMessage: submitMessage } = useChat({
-    transport: new TextStreamChatTransport({ api: '/api/chat' }),
+    transport,
     onError: (error) => {
       logger.error('Request failed\n\n', error);
       toast.error('There was an error processing your request');
@@ -228,11 +265,13 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
         };
       })}
       enhancePrompt={() => {
-        enhancePrompt(input, (input) => {
+        enhancePrompt(input, provider, (input) => {
           setInput(input);
           scrollTextArea();
         });
       }}
+      provider={provider}
+      onProviderChange={changeProvider}
     />
   );
 });
