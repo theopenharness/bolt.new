@@ -1,10 +1,9 @@
-import type { PathWatcherEvent, WebContainer } from '@webcontainer/api';
+import type { WebContainer } from '@webcontainer/api';
 import { getEncoding } from 'istextorbinary';
 import { map, type MapStore } from 'nanostores';
 import { Buffer } from 'node:buffer';
 import * as nodePath from 'node:path';
 import { bufferWatchEvents } from '~/utils/buffer';
-import { WORK_DIR } from '~/utils/constants';
 import { computeFileModifications } from '~/utils/diff';
 import { createScopedLogger } from '~/utils/logger';
 import { unreachable } from '~/utils/unreachable';
@@ -116,71 +115,116 @@ export class FilesStore {
   async #init() {
     const webcontainer = await this.#webcontainer;
 
-    webcontainer.internal.watchPaths(
-      { include: [`${WORK_DIR}/**`], exclude: ['**/node_modules', '.git'], includeContent: true },
-      bufferWatchEvents(100, this.#processEventBuffer.bind(this)),
-    );
+    const processEvents = bufferWatchEvents<[string]>(100, async (events) => {
+      const paths = new Set(events.map(([path]) => path));
+
+      for (const path of paths) {
+        await this.#processPathChange(webcontainer, path);
+      }
+    });
+
+    webcontainer.fs.watch('.', { recursive: true }, (_event, filename) => {
+      const path = typeof filename === 'string' ? filename : new TextDecoder().decode(filename);
+      const normalizedPath = path.replaceAll('\\', '/').replace(/^\.\//, '');
+
+      if (!normalizedPath || this.#shouldIgnorePath(normalizedPath)) {
+        return;
+      }
+
+      processEvents(normalizedPath);
+    });
+
+    await this.#loadDirectory(webcontainer, '.');
   }
 
-  #processEventBuffer(events: Array<[events: PathWatcherEvent[]]>) {
-    const watchEvents = events.flat(2);
+  async #loadDirectory(webcontainer: WebContainer, relativePath: string) {
+    let entries;
 
-    for (const { type, path, buffer } of watchEvents) {
-      // remove any trailing slashes
-      const sanitizedPath = path.replace(/\/+$/g, '');
+    try {
+      entries = await webcontainer.fs.readdir(relativePath, { withFileTypes: true });
+    } catch {
+      return;
+    }
 
-      switch (type) {
-        case 'add_dir': {
-          // we intentionally add a trailing slash so we can distinguish files from folders in the file tree
-          this.files.setKey(sanitizedPath, { type: 'folder' });
-          break;
-        }
-        case 'remove_dir': {
-          this.files.setKey(sanitizedPath, undefined);
+    for (const entry of entries) {
+      const childPath = relativePath === '.' ? entry.name : nodePath.posix.join(relativePath, entry.name);
 
-          for (const [direntPath] of Object.entries(this.files)) {
-            if (direntPath.startsWith(sanitizedPath)) {
-              this.files.setKey(direntPath, undefined);
-            }
-          }
+      if (this.#shouldIgnorePath(childPath)) {
+        continue;
+      }
 
-          break;
-        }
-        case 'add_file':
-        case 'change': {
-          if (type === 'add_file') {
-            this.#size++;
-          }
+      const absolutePath = nodePath.posix.join(webcontainer.workdir, childPath);
 
-          let content = '';
-
-          /**
-           * @note This check is purely for the editor. The way we detect this is not
-           * bullet-proof and it's a best guess so there might be false-positives.
-           * The reason we do this is because we don't want to display binary files
-           * in the editor nor allow to edit them.
-           */
-          const isBinary = isBinaryFile(buffer);
-
-          if (!isBinary) {
-            content = this.#decodeFileContent(buffer);
-          }
-
-          this.files.setKey(sanitizedPath, { type: 'file', content, isBinary });
-
-          break;
-        }
-        case 'remove_file': {
-          this.#size--;
-          this.files.setKey(sanitizedPath, undefined);
-          break;
-        }
-        case 'update_directory': {
-          // we don't care about these events
-          break;
+      if (entry.isDirectory()) {
+        this.#setFolder(absolutePath);
+        await this.#loadDirectory(webcontainer, childPath);
+      } else if (entry.isFile()) {
+        try {
+          this.#setFile(absolutePath, await webcontainer.fs.readFile(childPath));
+        } catch (error) {
+          logger.error(`Failed to read file '${childPath}'`, error);
         }
       }
     }
+  }
+
+  async #processPathChange(webcontainer: WebContainer, relativePath: string) {
+    if (this.#shouldIgnorePath(relativePath)) {
+      return;
+    }
+
+    const absolutePath = nodePath.posix.join(webcontainer.workdir, relativePath);
+
+    try {
+      this.#setFile(absolutePath, await webcontainer.fs.readFile(relativePath));
+      return;
+    } catch {
+      // Directories and removed files cannot be read as files.
+    }
+
+    try {
+      await webcontainer.fs.readdir(relativePath, { withFileTypes: true });
+      this.#setFolder(absolutePath);
+      await this.#loadDirectory(webcontainer, relativePath);
+    } catch {
+      this.#removePath(absolutePath);
+    }
+  }
+
+  #setFolder(path: string) {
+    if (this.files.get()[path]?.type === 'file') {
+      this.#size--;
+    }
+
+    this.files.setKey(path, { type: 'folder' });
+  }
+
+  #setFile(path: string, buffer: Uint8Array) {
+    if (this.files.get()[path]?.type !== 'file') {
+      this.#size++;
+    }
+
+    const isBinary = isBinaryFile(buffer);
+    const content = isBinary ? '' : this.#decodeFileContent(buffer);
+    this.files.setKey(path, { type: 'file', content, isBinary });
+  }
+
+  #removePath(path: string) {
+    const descendantsPrefix = `${path}/`;
+
+    for (const [entryPath, entry] of Object.entries(this.files.get())) {
+      if (entryPath === path || entryPath.startsWith(descendantsPrefix)) {
+        if (entry?.type === 'file') {
+          this.#size--;
+        }
+
+        this.files.setKey(entryPath, undefined);
+      }
+    }
+  }
+
+  #shouldIgnorePath(path: string) {
+    return path.split('/').some((segment) => segment === 'node_modules' || segment === '.git');
   }
 
   #decodeFileContent(buffer?: Uint8Array) {
