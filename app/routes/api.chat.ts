@@ -3,7 +3,7 @@ import { MAX_RESPONSE_SEGMENTS, MAX_TOKENS } from '~/lib/.server/llm/constants';
 import { CONTINUE_PROMPT } from '~/lib/.server/llm/prompts';
 import { streamText, type Messages, type StreamingOptions } from '~/lib/.server/llm/stream-text';
 import SwitchableStream from '~/lib/.server/llm/switchable-stream';
-import { isAIProvider, type AIProvider } from '~/lib/llm/provider';
+import { resolveAIProvider } from '~/lib/llm/provider';
 
 export async function action(args: ActionFunctionArgs) {
   return chatAction(args);
@@ -15,8 +15,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
     provider?: unknown;
   }>();
 
-  const provider: AIProvider | undefined =
-    requestedProvider === undefined ? 'ollama' : isAIProvider(requestedProvider) ? requestedProvider : undefined;
+  const provider = resolveAIProvider(requestedProvider);
 
   if (!provider) {
     return new Response('Unsupported AI provider.', { status: 400 });

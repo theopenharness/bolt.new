@@ -1,4 +1,5 @@
 interface Env {
+  OLLAMA_ENDPOINT?: string;
   OLLAMA_BASE_URL?: string;
   OLLAMA_MODEL?: string;
   OLLAMA_API_KEY?: string;

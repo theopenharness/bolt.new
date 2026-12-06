@@ -1,5 +1,7 @@
 import { cloudflareDevProxyVitePlugin as remixCloudflareDevProxy, vitePlugin as remixVitePlugin } from '@remix-run/dev';
 import { cwd, env as processEnv } from 'node:process';
+import { isChromeDevToolsDiscoveryRequest } from './app/lib/devtools-discovery';
+import { applyModelEnvironment } from './app/lib/llm/environment';
 import UnoCSS from 'unocss/vite';
 import { defineConfig, loadEnv, type ViteDevServer } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
@@ -8,10 +10,7 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig((config) => {
   const modelEnv = loadEnv(config.mode, cwd(), ['OLLAMA_', 'OPENROUTER_']);
-
-  for (const [key, value] of Object.entries(modelEnv)) {
-    processEnv[key] ??= value;
-  }
+  applyModelEnvironment(processEnv, modelEnv);
 
   return {
     build: {
@@ -43,14 +42,16 @@ function ignoreChromeDevToolsDiscoveryPlugin() {
     name: 'ignore-chrome-devtools-discovery',
     configureServer(server: ViteDevServer) {
       server.middlewares.use((req, res, next) => {
-        if (req.url?.split('?')[0] !== '/.well-known/appspecific/com.chrome.devtools.json') {
+        if (!isChromeDevToolsDiscoveryRequest(req.url)) {
           next();
 
           return;
         }
 
-        // Chrome probes this optional file for automatic DevTools workspaces.
-        // Return a quiet 404 instead of asking Chrome to connect to local files.
+        /**
+         * This optional probe enables automatic DevTools workspaces.
+         * Return a quiet 404 without exposing a local workspace root.
+         */
         res.statusCode = 404;
         res.setHeader('content-type', 'application/json; charset=utf-8');
         res.end();

@@ -7,9 +7,10 @@ const logger = createScopedLogger('ChatHistory');
 // this is used at the top level and never rejects
 export async function openDatabase(): Promise<IDBDatabase | undefined> {
   return new Promise((resolve) => {
-    // Open the current database version so newer databases created by a later
-    // app version remain usable by this build. Passing an older explicit
-    // version makes IndexedDB reject the request with a VersionError.
+    /**
+     * Opening without an explicit version keeps newer databases usable.
+     * Requesting an older version makes IndexedDB reject with VersionError.
+     */
     const request = indexedDB.open('boltHistory');
 
     request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
@@ -113,17 +114,21 @@ export async function getNextId(db: IDBDatabase): Promise<string> {
     const request = store.getAllKeys();
 
     request.onsuccess = () => {
-      const highestId = request.result.reduce<number>((highest, key) => {
-        const numericId = Number(key);
-
-        return Number.isSafeInteger(numericId) && numericId > highest ? numericId : highest;
-      }, 0);
-
-      resolve(String(+highestId + 1));
+      resolve(getNextIdFromKeys(request.result));
     };
 
     request.onerror = () => reject(request.error);
   });
+}
+
+export function getNextIdFromKeys(keys: IDBValidKey[]): string {
+  const highestId = keys.reduce<number>((highest, key) => {
+    const numericId = Number(key);
+
+    return Number.isSafeInteger(numericId) && numericId > highest ? numericId : highest;
+  }, 0);
+
+  return String(highestId + 1);
 }
 
 export async function getUrlId(db: IDBDatabase, id: string): Promise<string> {
