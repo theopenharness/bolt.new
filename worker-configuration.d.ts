@@ -1,3 +1,5 @@
 interface Env {
-  ANTHROPIC_API_KEY: string;
+  OLLAMA_BASE_URL?: string;
+  OLLAMA_MODEL?: string;
+  OLLAMA_API_KEY?: string;
 }

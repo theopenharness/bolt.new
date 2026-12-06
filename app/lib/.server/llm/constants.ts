@@ -1,4 +1,4 @@
-// see https://docs.anthropic.com/en/docs/about-claude/models
+// Maximum response length requested from the configured Ollama model.
 export const MAX_TOKENS = 8192;
 
 // limits the number of model responses that can be returned in a single request

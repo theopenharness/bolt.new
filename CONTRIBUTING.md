@@ -14,7 +14,7 @@ By building with the Bolt + WebContainer API you can create browser-based applic
 
 # Get Started Building with Bolt
 
-Bolt combines the capabilities of AI with sandboxed development environments to create a collaborative experience where code can be developed by the assistant and the programmer together. Bolt combines [WebContainer API](https://webcontainers.io/api) with [Claude Sonnet 3.5](https://www.anthropic.com/news/claude-3-5-sonnet) using [Remix](https://remix.run/) and the [AI SDK](https://sdk.vercel.ai/).
+Bolt combines the capabilities of AI with sandboxed development environments to create a collaborative experience where code can be developed by the assistant and the programmer together. Bolt combines [WebContainer API](https://webcontainers.io/api) with local models served by [Ollama](https://ollama.com/) using [Remix](https://remix.run/) and the [AI SDK](https://sdk.vercel.ai/).
 
 ### WebContainer API
 
@@ -30,16 +30,14 @@ deployed using [CloudFlare Pages](https://pages.cloudflare.com/) and
 
 ### AI SDK Integration
 
-Bolt uses the [AI SDK](https://github.com/vercel/ai) to integrate with AI
-models. At this time, Bolt supports using Anthropic's Claude Sonnet 3.5.
-You can get an API key from the [Anthropic API Console](https://console.anthropic.com/) to use with Bolt.
+Bolt uses the [AI SDK](https://github.com/vercel/ai) and the `ai-sdk-ollama` provider to connect to an Ollama model. Configure the endpoint and model in `.env.local`.
 Take a look at how [Bolt uses the AI SDK](https://github.com/stackblitz/bolt.new/tree/main/app/lib/.server/llm)
 
 ## Prerequisites
 
 Before you begin, ensure you have the following installed:
 
-- Node.js (v20.15.1)
+- Node.js (v22 or later)
 - pnpm (v9.4.0)
 
 ## Setup
@@ -56,11 +54,21 @@ git clone https://github.com/stackblitz/bolt.new.git
 pnpm install
 ```
 
-3. Create a `.env.local` file in the root directory and add your Anthropic API key:
+3. Install and start Ollama, then pull a model:
 
+```bash
+ollama serve
+ollama pull qwen2.5-coder:7b
 ```
-ANTHROPIC_API_KEY=XXX
+
+4. Create a `.env.local` file in the root directory to configure the Ollama endpoint and model:
+
+```env
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen2.5-coder:7b
 ```
+
+For endpoints that require authentication, set `OLLAMA_API_KEY`. The configured endpoint must be reachable from the server running Bolt. For a deployed Worker, `localhost` refers to the Worker runtime, so configure a reachable Ollama endpoint instead.
 
 Optionally, you can set the debug level:
 
