@@ -13,7 +13,16 @@ export default async function handleRequest(
   remixContext: EntryContext,
   _loadContext: AppLoadContext,
 ) {
-  const readable = await renderToReadableStream(<RemixServer context={remixContext} url={request.url} />, {
+  let headContext = remixContext;
+  let bodyContext = remixContext;
+
+  if (remixContext.future.v3_singleFetch && remixContext.serverHandoffStream) {
+    const [headHandoffStream, bodyHandoffStream] = remixContext.serverHandoffStream.tee();
+    headContext = { ...remixContext, serverHandoffStream: headHandoffStream };
+    bodyContext = { ...remixContext, serverHandoffStream: bodyHandoffStream };
+  }
+
+  const readable = await renderToReadableStream(<RemixServer context={bodyContext} url={request.url} />, {
     signal: request.signal,
     onError(error: unknown) {
       console.error(error);
@@ -23,7 +32,7 @@ export default async function handleRequest(
 
   const body = new ReadableStream({
     start(controller) {
-      const head = renderHeadToString({ request, remixContext, Head });
+      const head = renderHeadToString({ request, remixContext: headContext, Head });
 
       controller.enqueue(
         new Uint8Array(

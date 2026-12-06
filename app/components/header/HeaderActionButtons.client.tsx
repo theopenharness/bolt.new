@@ -17,17 +17,19 @@ export function HeaderActionButtons({}: HeaderActionButtonsProps) {
         <Button
           active={showChat}
           disabled={!canHideChat}
+          title="Toggle chat panel"
           onClick={() => {
             if (canHideChat) {
               chatStore.setKey('showChat', !showChat);
             }
           }}
         >
-          <div className="i-bolt:chat text-sm" />
+          <div className="i-ph:sidebar-simple-duotone text-lg" />
         </Button>
         <div className="w-[1px] bg-bolt-elements-borderColor" />
         <Button
           active={showWorkbench}
+          title="Toggle code panel"
           onClick={() => {
             if (showWorkbench && !showChat) {
               chatStore.setKey('showChat', true);
@@ -46,13 +48,18 @@ export function HeaderActionButtons({}: HeaderActionButtonsProps) {
 interface ButtonProps {
   active?: boolean;
   disabled?: boolean;
+  title?: string;
   children?: any;
   onClick?: VoidFunction;
 }
 
-function Button({ active = false, disabled = false, children, onClick }: ButtonProps) {
+function Button({ active = false, disabled = false, title, children, onClick }: ButtonProps) {
   return (
     <button
+      type="button"
+      title={title}
+      aria-label={title}
+      disabled={disabled}
       className={classNames('flex items-center p-1.5', {
         'bg-bolt-elements-item-backgroundDefault hover:bg-bolt-elements-item-backgroundActive text-bolt-elements-textTertiary hover:text-bolt-elements-textPrimary':
           !active,
