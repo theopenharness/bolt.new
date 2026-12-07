@@ -35,12 +35,14 @@ type ActionsMap = MapStore<Record<string, ActionState>>;
 
 export class ActionRunner {
   #webcontainer: Promise<WebContainer>;
+  #writeToBoltTerminal: (data: string) => void;
   #currentExecutionPromise: Promise<void> = Promise.resolve();
 
   actions: ActionsMap = map({});
 
-  constructor(webcontainerPromise: Promise<WebContainer>) {
+  constructor(webcontainerPromise: Promise<WebContainer>, writeToBoltTerminal: (data: string) => void = () => undefined) {
     this.#webcontainer = webcontainerPromise;
+    this.#writeToBoltTerminal = writeToBoltTerminal;
   }
 
   addAction(data: ActionCallbackData) {
@@ -136,15 +138,20 @@ export class ActionRunner {
       process.kill();
     });
 
-    process.output.pipeTo(
+    this.#writeToBoltTerminal(`\r\n$ ${action.content}\r\n`);
+    const writeToBoltTerminal = this.#writeToBoltTerminal;
+
+    const outputDone = process.output.pipeTo(
       new WritableStream({
         write(data) {
           console.log(data);
+          writeToBoltTerminal(data);
         },
       }),
     );
 
-    const exitCode = await process.exit;
+    const [exitCode] = await Promise.all([process.exit, outputDone]);
+    this.#writeToBoltTerminal(`\r\n[Command exited with code ${exitCode}]\r\n`);
 
     logger.debug(`Process terminated with code ${exitCode}`);
   }

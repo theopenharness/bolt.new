@@ -78,12 +78,24 @@ export class WorkbenchStore {
     this.#terminalStore.toggleTerminal(value);
   }
 
-  attachTerminal(terminal: ITerminal) {
-    this.#terminalStore.attachTerminal(terminal);
+  attachTerminal(terminal: ITerminal, name?: string) {
+    this.#terminalStore.attachTerminal(terminal, name);
   }
 
-  onTerminalResize(cols: number, rows: number) {
-    this.#terminalStore.onTerminalResize(cols, rows);
+  attachBoltTerminal(terminal: ITerminal) {
+    this.#terminalStore.attachBoltTerminal(terminal);
+  }
+
+  writeToBoltTerminal(data: string) {
+    this.#terminalStore.writeToBoltTerminal(data);
+  }
+
+  detachTerminal(terminal: ITerminal) {
+    this.#terminalStore.detachTerminal(terminal);
+  }
+
+  onTerminalResize(terminal: ITerminal, cols: number, rows: number) {
+    this.#terminalStore.onTerminalResize(terminal, cols, rows);
   }
 
   setDocuments(files: FileMap) {
@@ -229,7 +241,7 @@ export class WorkbenchStore {
       id,
       title,
       closed: false,
-      runner: new ActionRunner(webcontainer),
+      runner: new ActionRunner(webcontainer, (data) => this.writeToBoltTerminal(data)),
     });
   }
 

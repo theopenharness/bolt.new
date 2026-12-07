@@ -61,12 +61,13 @@ export const EditorPanel = memo(
     const theme = useStore(themeStore);
     const showTerminal = useStore(workbenchStore.showTerminal);
 
-    const terminalRefs = useRef<Array<TerminalRef | null>>([]);
+    const terminalRefs = useRef<Map<number, TerminalRef>>(new Map());
     const terminalPanelRef = useRef<PanelImperativeHandle>(null);
     const terminalToggledByShortcut = useRef(false);
 
     const [activeTerminal, setActiveTerminal] = useState(0);
-    const [terminalCount, setTerminalCount] = useState(1);
+    const [userTerminals, setUserTerminals] = useState<number[]>([]);
+    const nextTerminalId = useRef(0);
 
     const activeFileSegments = useMemo(() => {
       if (!editorDocument) {
@@ -86,7 +87,7 @@ export const EditorPanel = memo(
       });
 
       const unsubscribeFromThemeStore = themeStore.subscribe(() => {
-        for (const ref of Object.values(terminalRefs.current)) {
+        for (const ref of terminalRefs.current.values()) {
           ref?.reloadStyles();
         }
       });
@@ -116,9 +117,28 @@ export const EditorPanel = memo(
     }, [showTerminal]);
 
     const addTerminal = () => {
-      if (terminalCount < MAX_TERMINALS) {
-        setTerminalCount(terminalCount + 1);
-        setActiveTerminal(terminalCount);
+      if (userTerminals.length >= MAX_TERMINALS) {
+        return;
+      }
+
+      const terminalId = ++nextTerminalId.current;
+      setUserTerminals((terminals) => [...terminals, terminalId]);
+      setActiveTerminal(terminalId);
+      workbenchStore.toggleTerminal(true);
+    };
+
+    const closeTerminal = (terminalId: number) => {
+      const terminal = terminalRefs.current.get(terminalId)?.getTerminal();
+
+      if (terminal) {
+        workbenchStore.detachTerminal(terminal);
+      }
+
+      terminalRefs.current.delete(terminalId);
+      setUserTerminals((terminals) => terminals.filter((id) => id !== terminalId));
+
+      if (activeTerminal === terminalId) {
+        setActiveTerminal(0);
       }
     };
 
@@ -194,28 +214,57 @@ export const EditorPanel = memo(
           <div className="h-full">
             <div className="bg-bolt-elements-terminals-background h-full flex flex-col">
               <div className="flex items-center bg-bolt-elements-background-depth-2 border-y border-bolt-elements-borderColor gap-1.5 min-h-[34px] p-2">
-                {Array.from({ length: terminalCount }, (_, index) => {
-                  const isActive = activeTerminal === index;
+                <button
+                  type="button"
+                  className={classNames(
+                    'flex items-center text-sm cursor-pointer gap-1.5 px-3 py-2 h-full whitespace-nowrap rounded-full',
+                    {
+                      'bg-bolt-elements-terminals-buttonBackground text-bolt-elements-textPrimary': activeTerminal === 0,
+                      'bg-bolt-elements-background-depth-2 text-bolt-elements-textSecondary hover:bg-bolt-elements-terminals-buttonBackground':
+                        activeTerminal !== 0,
+                    },
+                  )}
+                  onClick={() => setActiveTerminal(0)}
+                >
+                  <div className="i-ph:terminal-window-duotone text-lg" />
+                  Bolt Terminal
+                </button>
+                {userTerminals.map((terminalId) => {
+                  const isActive = activeTerminal === terminalId;
+                  const terminalName = `Terminal ${terminalId}`;
 
                   return (
-                    <button
-                      key={index}
-                      className={classNames(
-                        'flex items-center text-sm cursor-pointer gap-1.5 px-3 py-2 h-full whitespace-nowrap rounded-full',
-                        {
-                          'bg-bolt-elements-terminals-buttonBackground text-bolt-elements-textPrimary': isActive,
-                          'bg-bolt-elements-background-depth-2 text-bolt-elements-textSecondary hover:bg-bolt-elements-terminals-buttonBackground':
-                            !isActive,
-                        },
-                      )}
-                      onClick={() => setActiveTerminal(index)}
+                    <div
+                      key={terminalId}
+                      className={classNames('flex items-center gap-1 rounded-full px-1.5 py-1', {
+                        'bg-bolt-elements-terminals-buttonBackground text-bolt-elements-textPrimary': isActive,
+                        'bg-bolt-elements-background-depth-2 text-bolt-elements-textSecondary hover:bg-bolt-elements-terminals-buttonBackground':
+                          !isActive,
+                      })}
                     >
-                      <div className="i-ph:terminal-window-duotone text-lg" />
-                      Terminal {terminalCount > 1 && index + 1}
-                    </button>
+                      <button
+                        type="button"
+                        className="flex items-center text-sm cursor-pointer gap-1.5 px-1.5 whitespace-nowrap bg-transparent"
+                        onClick={() => setActiveTerminal(terminalId)}
+                      >
+                        <div className="i-ph:terminal-window-duotone text-lg" />
+                        {terminalName}
+                      </button>
+                      <button
+                        type="button"
+                        title={`Close ${terminalName}`}
+                        aria-label={`Close ${terminalName}`}
+                        className="rounded-full bg-transparent p-1 text-bolt-elements-textSecondary hover:bg-bolt-elements-item-backgroundActive hover:text-bolt-elements-textPrimary"
+                        onClick={() => closeTerminal(terminalId)}
+                      >
+                        <div className="i-ph:x text-xs" />
+                      </button>
+                    </div>
                   );
                 })}
-                {terminalCount < MAX_TERMINALS && <IconButton icon="i-ph:plus" size="md" onClick={addTerminal} />}
+                {userTerminals.length < MAX_TERMINALS && (
+                  <IconButton icon="i-ph:plus" title="New terminal" size="md" onClick={addTerminal} />
+                )}
                 <IconButton
                   className="ml-auto"
                   icon="i-ph:caret-down"
@@ -224,20 +273,40 @@ export const EditorPanel = memo(
                   onClick={() => workbenchStore.toggleTerminal(false)}
                 />
               </div>
-              {Array.from({ length: terminalCount }, (_, index) => {
-                const isActive = activeTerminal === index;
+              <Terminal
+                key="bolt-terminal"
+                className={classNames('h-full overflow-hidden', { hidden: activeTerminal !== 0 })}
+                readonly
+                ref={(ref) => {
+                  if (ref) {
+                    terminalRefs.current.set(0, ref);
+                  } else {
+                    terminalRefs.current.delete(0);
+                  }
+                }}
+                onTerminalReady={(terminal) => workbenchStore.attachBoltTerminal(terminal)}
+                onTerminalResize={(terminal, cols, rows) => workbenchStore.onTerminalResize(terminal, cols, rows)}
+                theme={theme}
+              />
+              {userTerminals.map((terminalId) => {
+                const isActive = activeTerminal === terminalId;
+                const terminalName = `Terminal ${terminalId}`;
 
                 return (
                   <Terminal
-                    key={index}
+                    key={terminalId}
                     className={classNames('h-full overflow-hidden', {
                       hidden: !isActive,
                     })}
                     ref={(ref) => {
-                      terminalRefs.current.push(ref);
+                      if (ref) {
+                        terminalRefs.current.set(terminalId, ref);
+                      } else {
+                        terminalRefs.current.delete(terminalId);
+                      }
                     }}
-                    onTerminalReady={(terminal) => workbenchStore.attachTerminal(terminal)}
-                    onTerminalResize={(cols, rows) => workbenchStore.onTerminalResize(cols, rows)}
+                    onTerminalReady={(terminal) => workbenchStore.attachTerminal(terminal, terminalName)}
+                    onTerminalResize={(terminal, cols, rows) => workbenchStore.onTerminalResize(terminal, cols, rows)}
                     theme={theme}
                   />
                 );

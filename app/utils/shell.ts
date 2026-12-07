@@ -2,7 +2,7 @@ import type { WebContainer } from '@webcontainer/api';
 import type { ITerminal } from '~/types/terminal';
 import { withResolvers } from './promises';
 
-export async function newShellProcess(webcontainer: WebContainer, terminal: ITerminal) {
+export async function newShellProcess(webcontainer: WebContainer, terminal: ITerminal, terminalName = 'Terminal') {
   const args: string[] = [];
 
   // we spawn a JSH process with a fallback cols and rows in case the process is not attached yet to a visible terminal
@@ -43,6 +43,10 @@ export async function newShellProcess(webcontainer: WebContainer, terminal: ITer
     if (isInteractive) {
       input.write(data);
     }
+  });
+
+  process.exit.then((exitCode) => {
+    terminal.write(`\r\n[${terminalName} exited with code ${exitCode}]\r\n`);
   });
 
   await jshReady.promise;

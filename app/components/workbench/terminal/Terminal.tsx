@@ -10,6 +10,7 @@ const logger = createScopedLogger('Terminal');
 
 export interface TerminalRef {
   reloadStyles: () => void;
+  getTerminal: () => XTerm | undefined;
 }
 
 export interface TerminalProps {
@@ -17,7 +18,7 @@ export interface TerminalProps {
   theme: Theme;
   readonly?: boolean;
   onTerminalReady?: (terminal: XTerm) => void;
-  onTerminalResize?: (cols: number, rows: number) => void;
+  onTerminalResize?: (terminal: XTerm, cols: number, rows: number) => void;
 }
 
 export const Terminal = memo(
@@ -48,7 +49,7 @@ export const Terminal = memo(
 
       const resizeObserver = new ResizeObserver(() => {
         fitAddon.fit();
-        onTerminalResize?.(terminal.cols, terminal.rows);
+        onTerminalResize?.(terminal, terminal.cols, terminal.rows);
       });
 
       resizeObserver.observe(element);
@@ -78,6 +79,7 @@ export const Terminal = memo(
           const terminal = terminalRef.current!;
           terminal.options.theme = getTerminalTheme(readonly ? { cursor: '#00000000' } : {});
         },
+        getTerminal: () => terminalRef.current,
       };
     }, []);
 
