@@ -1,28 +1,16 @@
-import type { AppLoadContext, EntryContext } from '@remix-run/cloudflare';
-import { RemixServer } from '@remix-run/react';
+import type { EntryContext, RouterContextProvider } from 'react-router';
+import { ServerRouter } from 'react-router';
 import { isbot } from 'isbot';
 import { renderToReadableStream } from 'react-dom/server';
-import { renderHeadToString } from 'remix-island';
-import { Head } from './root';
-import { themeStore } from '~/lib/stores/theme';
 
 export default async function handleRequest(
   request: Request,
   responseStatusCode: number,
   responseHeaders: Headers,
-  remixContext: EntryContext,
-  _loadContext: AppLoadContext,
+  routerContext: EntryContext,
+  _loadContext: RouterContextProvider,
 ) {
-  let headContext = remixContext;
-  let bodyContext = remixContext;
-
-  if (remixContext.future.v3_singleFetch && remixContext.serverHandoffStream) {
-    const [headHandoffStream, bodyHandoffStream] = remixContext.serverHandoffStream.tee();
-    headContext = { ...remixContext, serverHandoffStream: headHandoffStream };
-    bodyContext = { ...remixContext, serverHandoffStream: bodyHandoffStream };
-  }
-
-  const readable = await renderToReadableStream(<RemixServer context={bodyContext} url={request.url} />, {
+  const readable = await renderToReadableStream(<ServerRouter context={routerContext} url={request.url} />, {
     signal: request.signal,
     onError(error: unknown) {
       console.error(error);
@@ -32,16 +20,6 @@ export default async function handleRequest(
 
   const body = new ReadableStream({
     start(controller) {
-      const head = renderHeadToString({ request, remixContext: headContext, Head });
-
-      controller.enqueue(
-        new Uint8Array(
-          new TextEncoder().encode(
-            `<!DOCTYPE html><html lang="en" data-theme="${themeStore.value}"><head>${head}</head><body><div id="root" class="w-full h-full">`,
-          ),
-        ),
-      );
-
       const reader = readable.getReader();
 
       function read() {
@@ -49,7 +27,6 @@ export default async function handleRequest(
           .read()
           .then(({ done, value }) => {
             if (done) {
-              controller.enqueue(new Uint8Array(new TextEncoder().encode(`</div></body></html>`)));
               controller.close();
 
               return;

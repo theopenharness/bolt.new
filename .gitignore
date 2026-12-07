@@ -24,6 +24,8 @@ dist-ssr
 
 /.cache
 /build
+.react-router
+worker-types.d.ts
 .env*
 *.vars
 .wrangler

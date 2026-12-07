@@ -1,4 +1,5 @@
-import { type ActionFunctionArgs } from '@remix-run/cloudflare';
+import type { ActionFunctionArgs } from 'react-router';
+import { cloudflareContext } from '~/lib/cloudflare-context';
 import { MAX_RESPONSE_SEGMENTS, MAX_TOKENS } from '~/lib/.server/llm/constants';
 import { CONTINUE_PROMPT } from '~/lib/.server/llm/prompts';
 import { streamText, type Messages, type StreamingOptions } from '~/lib/.server/llm/stream-text';
@@ -10,10 +11,10 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 async function chatAction({ context, request }: ActionFunctionArgs) {
-  const { messages, provider: requestedProvider } = await request.json<{
+  const { messages, provider: requestedProvider } = (await request.json()) as {
     messages: Messages;
     provider?: unknown;
-  }>();
+  };
 
   const provider = resolveAIProvider(requestedProvider);
 
@@ -42,13 +43,13 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
         messages.push({ id: crypto.randomUUID(), role: 'assistant', parts: [{ type: 'text', text: content }] });
         messages.push({ id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: CONTINUE_PROMPT }] });
 
-        const result = await streamText(messages, context.cloudflare.env, options, provider);
+        const result = await streamText(messages, context.get(cloudflareContext).env, options, provider);
 
         return stream.switchSource(result.textStream.pipeThrough(new TextEncoderStream()));
       },
     };
 
-    const result = await streamText(messages, context.cloudflare.env, options, provider);
+    const result = await streamText(messages, context.get(cloudflareContext).env, options, provider);
 
     stream.switchSource(result.textStream.pipeThrough(new TextEncoderStream()));
 

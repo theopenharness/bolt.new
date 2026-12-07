@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Panel, PanelGroup, PanelResizeHandle, type ImperativePanelHandle } from 'react-resizable-panels';
+import { Group, Panel, Separator, type PanelImperativeHandle } from 'react-resizable-panels';
 import {
   CodeMirrorEditor,
   type EditorDocument,
@@ -62,7 +62,7 @@ export const EditorPanel = memo(
     const showTerminal = useStore(workbenchStore.showTerminal);
 
     const terminalRefs = useRef<Array<TerminalRef | null>>([]);
-    const terminalPanelRef = useRef<ImperativePanelHandle>(null);
+    const terminalPanelRef = useRef<PanelImperativeHandle>(null);
     const terminalToggledByShortcut = useRef(false);
 
     const [activeTerminal, setActiveTerminal] = useState(0);
@@ -123,9 +123,9 @@ export const EditorPanel = memo(
     };
 
     return (
-      <PanelGroup direction="vertical">
+      <Group orientation="vertical">
         <Panel defaultSize={showTerminal ? DEFAULT_EDITOR_SIZE : 100} minSize={20}>
-          <PanelGroup direction="horizontal">
+          <Group orientation="horizontal">
             <Panel defaultSize={20} minSize={10} collapsible>
               <div className="flex flex-col border-r border-bolt-elements-borderColor h-full">
                 <PanelHeader>
@@ -143,7 +143,7 @@ export const EditorPanel = memo(
                 />
               </div>
             </Panel>
-            <PanelResizeHandle />
+            <Separator />
             <Panel className="flex flex-col" defaultSize={80} minSize={20}>
               <PanelHeader className="overflow-x-auto">
                 {activeFileSegments?.length && (
@@ -177,22 +177,17 @@ export const EditorPanel = memo(
                 />
               </div>
             </Panel>
-          </PanelGroup>
+          </Group>
         </Panel>
-        <PanelResizeHandle />
+        <Separator />
         <Panel
-          ref={terminalPanelRef}
+          panelRef={terminalPanelRef}
           defaultSize={showTerminal ? DEFAULT_TERMINAL_SIZE : 0}
           minSize={10}
           collapsible
-          onExpand={() => {
+          onResize={(size) => {
             if (!terminalToggledByShortcut.current) {
-              workbenchStore.toggleTerminal(true);
-            }
-          }}
-          onCollapse={() => {
-            if (!terminalToggledByShortcut.current) {
-              workbenchStore.toggleTerminal(false);
+              workbenchStore.toggleTerminal(size.asPercentage > 0);
             }
           }}
         >
@@ -250,7 +245,7 @@ export const EditorPanel = memo(
             </div>
           </div>
         </Panel>
-      </PanelGroup>
+      </Group>
     );
   },
 );

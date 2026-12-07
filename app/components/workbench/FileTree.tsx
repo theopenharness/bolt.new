@@ -252,20 +252,30 @@ interface FolderNode extends BaseNode {
   kind: 'folder';
 }
 
-function buildFileList(
+export function buildFileList(
   files: FileMap,
   rootFolder = '/',
   hideRoot: boolean,
   hiddenFiles: Array<string | RegExp>,
 ): Node[] {
   const folderPaths = new Set<string>();
-  const fileList: Node[] = [];
+  const nodesByPath = new Map<string, Node>();
+
+  const addNode = (node: Node) => {
+    const existing = nodesByPath.get(node.fullPath);
+
+    if (existing && (existing.kind === 'folder' || node.kind === 'file')) {
+      return;
+    }
+
+    nodesByPath.set(node.fullPath, node);
+  };
 
   let defaultDepth = 0;
 
   if (rootFolder === '/' && !hideRoot) {
     defaultDepth = 1;
-    fileList.push({ kind: 'folder', name: '/', depth: 0, id: 0, fullPath: '/' });
+    addNode({ kind: 'folder', name: '/', depth: 0, id: 0, fullPath: '/' });
   }
 
   for (const [filePath, dirent] of Object.entries(files)) {
@@ -291,9 +301,9 @@ function buildFileList(
       }
 
       if (i === segments.length - 1 && dirent?.type === 'file') {
-        fileList.push({
+        addNode({
           kind: 'file',
-          id: fileList.length,
+          id: nodesByPath.size,
           name,
           fullPath,
           depth: depth + defaultDepth,
@@ -301,9 +311,9 @@ function buildFileList(
       } else if (!folderPaths.has(fullPath)) {
         folderPaths.add(fullPath);
 
-        fileList.push({
+        addNode({
           kind: 'folder',
-          id: fileList.length,
+          id: nodesByPath.size,
           name,
           fullPath,
           depth: depth + defaultDepth,
@@ -315,7 +325,7 @@ function buildFileList(
     }
   }
 
-  return sortFileList(rootFolder, fileList, hideRoot);
+  return sortFileList(rootFolder, [...nodesByPath.values()], hideRoot);
 }
 
 function isHiddenFile(filePath: string, fileName: string, hiddenFiles: Array<string | RegExp>) {

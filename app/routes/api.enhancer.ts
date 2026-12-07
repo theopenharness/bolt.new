@@ -1,4 +1,5 @@
-import { type ActionFunctionArgs } from '@remix-run/cloudflare';
+import type { ActionFunctionArgs } from 'react-router';
+import { cloudflareContext } from '~/lib/cloudflare-context';
 import { streamText } from '~/lib/.server/llm/stream-text';
 import { resolveAIProvider } from '~/lib/llm/provider';
 import { stripIndents } from '~/utils/stripIndent';
@@ -8,10 +9,10 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 async function enhancerAction({ context, request }: ActionFunctionArgs) {
-  const { message, provider: requestedProvider } = await request.json<{
+  const { message, provider: requestedProvider } = (await request.json()) as {
     message: string;
     provider?: unknown;
-  }>();
+  };
 
   const provider = resolveAIProvider(requestedProvider);
 
@@ -41,7 +42,7 @@ async function enhancerAction({ context, request }: ActionFunctionArgs) {
           id: 'prompt-enhancer',
         },
       ],
-      context.cloudflare.env,
+      context.get(cloudflareContext).env,
       undefined,
       provider,
     );

@@ -1,45 +1,31 @@
-import { cloudflareDevProxyVitePlugin as remixCloudflareDevProxy, vitePlugin as remixVitePlugin } from '@remix-run/dev';
-import { cwd, env as processEnv } from 'node:process';
-import { isChromeDevToolsDiscoveryRequest } from './app/lib/devtools-discovery';
-import { applyModelEnvironment } from './app/lib/llm/environment';
+import { cloudflare } from '@cloudflare/vite-plugin';
+import { isChromeDevToolsDiscoveryRequest } from './app/lib/devtools-discovery.ts';
+import { applyModelEnvironment } from './app/lib/llm/environment.ts';
 import UnoCSS from 'unocss/vite';
+import { reactRouter } from '@react-router/dev/vite';
 import { defineConfig, loadEnv, type ViteDevServer } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { optimizeCssModules } from 'vite-plugin-optimize-css-modules';
-import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig((config) => {
-  const modelEnv = loadEnv(config.mode, cwd(), ['OLLAMA_', 'OPENROUTER_']);
-  applyModelEnvironment(processEnv, modelEnv);
+  const modelEnv = loadEnv(config.mode, process.cwd(), ['OLLAMA_', 'OPENROUTER_']);
+  applyModelEnvironment(process.env, modelEnv);
 
   return {
-    css: {
-      preprocessorOptions: {
-        scss: {
-          api: 'modern',
-        },
-      },
-    },
     build: {
       target: 'esnext',
+    },
+    resolve: {
+      tsconfigPaths: true,
     },
     plugins: [
       nodePolyfills({
         include: ['path', 'buffer'],
       }),
       ignoreChromeDevToolsDiscoveryPlugin(),
-      config.mode !== 'test' && remixCloudflareDevProxy(),
-      remixVitePlugin({
-        future: {
-          v3_fetcherPersist: true,
-          v3_lazyRouteDiscovery: true,
-          v3_relativeSplatPath: true,
-          v3_singleFetch: true,
-          v3_throwAbortReason: true,
-        },
-      }),
+      config.mode !== 'test' && cloudflare({ viteEnvironment: { name: 'ssr' } }),
+      reactRouter(),
       UnoCSS(),
-      tsconfigPaths(),
       chrome129IssuePlugin(),
       config.mode === 'production' && optimizeCssModules({ apply: 'build' }),
     ],
@@ -68,7 +54,6 @@ function ignoreChromeDevToolsDiscoveryPlugin() {
     },
   };
 }
-
 function chrome129IssuePlugin() {
   return {
     name: 'chrome129IssuePlugin',

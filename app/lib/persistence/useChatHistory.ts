@@ -1,4 +1,4 @@
-import { useLoaderData, useNavigate } from '@remix-run/react';
+import { useLoaderData, useNavigate } from 'react-router';
 import { useState, useEffect } from 'react';
 import { atom } from 'nanostores';
 import type { UIMessage } from 'ai';
