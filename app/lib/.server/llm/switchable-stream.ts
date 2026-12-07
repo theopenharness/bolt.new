@@ -20,44 +20,61 @@ export default class SwitchableStream extends TransformStream {
   }
 
   async switchSource(newStream: ReadableStream) {
-    if (this._currentReader) {
-      await this._currentReader.cancel();
+    const previousReader = this._currentReader;
+    const nextReader = newStream.getReader();
+
+    this._currentReader = nextReader;
+    this._switches++;
+
+    // A stream's completion callback can be waiting on switchSource itself.
+    // Never await cancellation here or the response can deadlock at a segment boundary.
+    if (previousReader) {
+      void previousReader.cancel().catch(() => undefined);
     }
 
-    this._currentReader = newStream.getReader();
-
-    this._pumpStream();
-
-    this._switches++;
+    void this._pumpStream(nextReader);
   }
 
-  private async _pumpStream() {
-    if (!this._currentReader || !this._controller) {
+  private async _pumpStream(reader: ReadableStreamDefaultReader) {
+    if (!this._controller) {
       throw new Error('Stream is not properly initialized');
     }
 
     try {
       while (true) {
-        const { done, value } = await this._currentReader.read();
+        const { done, value } = await reader.read();
+
+        // A source may finish after a newer source has already taken over.
+        if (reader !== this._currentReader) {
+          break;
+        }
 
         if (done) {
+          this._currentReader = null;
+          this._controller.terminate();
+
           break;
         }
 
         this._controller.enqueue(value);
       }
     } catch (error) {
-      console.log(error);
-      this._controller.error(error);
+      if (reader === this._currentReader) {
+        this._currentReader = null;
+        this._controller.error(error);
+      }
     }
   }
 
   close() {
-    if (this._currentReader) {
-      this._currentReader.cancel();
-    }
+    const reader = this._currentReader;
 
+    this._currentReader = null;
     this._controller?.terminate();
+
+    if (reader) {
+      void reader.cancel().catch(() => undefined);
+    }
   }
 
   get switches() {

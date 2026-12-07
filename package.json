@@ -12,8 +12,8 @@
     "dev": "react-router dev",
     "test": "vitest --run",
     "test:watch": "vitest",
-    "lint": "eslint --cache --cache-location ./node_modules/.cache/eslint .",
-    "lint:fix": "npm run lint -- --fix",
+    "lint": "oxlint --type-aware",
+    "lint:fix": "oxlint --type-aware --fix",
     "start": "wrangler dev",
     "typecheck": "pnpm run typegen && tsc",
     "typegen": "wrangler types worker-types.d.ts && react-router typegen",
@@ -76,7 +76,6 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
-    "@blitz/eslint-plugin": "0.1.5",
     "@cloudflare/vite-plugin": "^1.72.1",
     "@cloudflare/workers-types": "^5.20261203.1",
     "@react-router/dev": "^8.5.3",
@@ -90,8 +89,10 @@
     "fast-glob": "^3.3.3",
     "is-ci": "^4.1.0",
     "node-fetch": "^3.3.2",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "prettier": "^3.10.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "unified": "^11.0.5",
     "unocss": "^66.14.0",
     "vite": "^8.4.1",
@@ -100,8 +101,5 @@
     "vitest": "^5.1.2",
     "wrangler": "^4.171.0",
     "zod": "^4.6.7"
-  },
-  "resolutions": {
-    "@typescript-eslint/utils": "^8.0.0-alpha.30"
   }
 }

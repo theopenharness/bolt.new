@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "eslint",
+    "import",
+    "typescript",
+    "unicorn",
+    "oxc"
+  ],
+  "categories": {
+    "correctness": "off"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "ignorePatterns": [
+    "**/dist",
+    "**/node_modules",
+    "**/.wrangler",
+    "**/build",
+    "**/.react-router",
+    "**/worker-types.d.ts"
+  ],
+  "rules": {
+    "typescript/consistent-return": "error",
+    "eslint/curly": ["error", "all"],
+    "typescript/dot-notation": "error",
+    "eslint/no-debugger": "warn",
+    "eslint/no-async-promise-executor": "error",
+    "eslint/no-case-declarations": "error",
+    "eslint/default-case-last": "error",
+    "eslint/no-cond-assign": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "eslint/object-shorthand": "error",
+    "eslint/prefer-arrow-callback": "error",
+    "eslint/no-constant-condition": ["error", { "checkLoops": false }],
+    "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+    "eslint/no-empty-function": "warn",
+    "typescript/no-this-alias": "off",
+    "typescript/no-non-null-assertion": "off",
+    "typescript/no-empty-object-type": "off",
+    "typescript/no-explicit-any": "off",
+    "typescript/no-extra-non-null-assertion": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/explicit-member-accessibility": ["error", { "accessibility": "no-public" }],
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": true, "ts-ignore": "allow-with-description", "ts-nocheck": true, "ts-check": false }],
+    "unicorn/catch-error-name": "off",
+    "unicorn/prefer-node-protocol": "error",
+    "import/first": "error",
+    "import/no-duplicates": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+      "excludeFiles": ["functions/**"],
+      "rules": {
+        "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["../"], "message": "Relative imports are not allowed. Please use '~/'." }] }]
+      }
+    }
+  ],
+  "env": {
+    "builtin": true
+  }
+}
