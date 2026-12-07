@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import { chatStore } from '~/lib/stores/chat';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { classNames } from '~/utils/classNames';
+import { getChatToggleState } from './chat-toggle';
 
 interface HeaderActionButtonsProps {}
 
@@ -9,22 +10,22 @@ export function HeaderActionButtons({}: HeaderActionButtonsProps) {
   const showWorkbench = useStore(workbenchStore.showWorkbench);
   const { showChat } = useStore(chatStore);
 
-  const canHideChat = showWorkbench || !showChat;
+  const chatToggle = getChatToggleState(showWorkbench, showChat);
 
   return (
     <div className="flex">
       <div className="flex border border-bolt-elements-borderColor rounded-md overflow-hidden">
         <Button
           active={showChat}
-          disabled={!canHideChat}
-          title="Toggle chat panel"
+          disabled={chatToggle.disabled}
+          title={chatToggle.title}
           onClick={() => {
-            if (canHideChat) {
+            if (!chatToggle.disabled) {
               chatStore.setKey('showChat', !showChat);
             }
           }}
         >
-          <div className="i-ph:sidebar-simple-duotone text-lg" />
+          <div className={chatToggle.iconClass} />
         </Button>
         <div className="w-[1px] bg-bolt-elements-borderColor" />
         <Button
