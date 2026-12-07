@@ -23,6 +23,7 @@ import { isMobile } from '~/utils/mobile';
 import { FileBreadcrumb } from './FileBreadcrumb';
 import { FileTree } from './FileTree';
 import { Terminal, type TerminalRef } from './terminal/Terminal';
+import { DEFAULT_TERMINAL_HEIGHT, getTerminalOpenHeight, shouldExpandTerminal } from './terminal/layout';
 
 interface EditorPanelProps {
   files?: FileMap;
@@ -38,8 +39,6 @@ interface EditorPanelProps {
 }
 
 const MAX_TERMINALS = 3;
-const DEFAULT_TERMINAL_HEIGHT = 140;
-const TERMINAL_HEIGHT_EXTRA = 35;
 
 const editorSettings: EditorSettings = { tabSize: 2 };
 
@@ -110,9 +109,11 @@ export const EditorPanel = memo(
       if (!showTerminal && !isCollapsed) {
         terminal.collapse();
       } else if (showTerminal) {
-        const targetHeight = getPromptBoxHeight();
+        const targetHeight = getTerminalOpenHeight(
+          document.querySelector<HTMLElement>('[data-chat-prompt-box]')?.getBoundingClientRect().height,
+        );
 
-        if (isCollapsed || terminal.getSize().inPixels < targetHeight) {
+        if (shouldExpandTerminal(isCollapsed, terminal.getSize().inPixels, targetHeight)) {
           terminal.resize(`${targetHeight}px`);
         }
       }
@@ -223,7 +224,8 @@ export const EditorPanel = memo(
                   className={classNames(
                     'flex items-center text-sm cursor-pointer gap-1.5 px-3 py-2 h-full whitespace-nowrap rounded-full',
                     {
-                      'bg-bolt-elements-terminals-buttonBackground text-bolt-elements-textPrimary': activeTerminal === 0,
+                      'bg-bolt-elements-terminals-buttonBackground text-bolt-elements-textPrimary':
+                        activeTerminal === 0,
                       'bg-bolt-elements-background-depth-2 text-bolt-elements-textSecondary hover:bg-bolt-elements-terminals-buttonBackground':
                         activeTerminal !== 0,
                     },
@@ -322,9 +324,3 @@ export const EditorPanel = memo(
     );
   },
 );
-
-function getPromptBoxHeight() {
-  const promptBox = document.querySelector<HTMLElement>('[data-chat-prompt-box]');
-
-  return Math.round(promptBox?.getBoundingClientRect().height ?? DEFAULT_TERMINAL_HEIGHT) + TERMINAL_HEIGHT_EXTRA;
-}

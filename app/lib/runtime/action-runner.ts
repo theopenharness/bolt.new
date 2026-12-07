@@ -5,9 +5,15 @@ import type { BoltAction } from '~/types/actions';
 import { createScopedLogger } from '~/utils/logger';
 import { unreachable } from '~/utils/unreachable';
 import type { ActionCallbackData } from './message-parser';
+import {
+  appendServerOutput,
+  isServerReadyOutput,
+  isServerStartupCommand,
+  SERVER_STARTUP_GRACE_PERIOD,
+  shouldFinishServerStartup,
+} from './shell-action-lifecycle';
 
 const logger = createScopedLogger('ActionRunner');
-const SERVER_STARTUP_GRACE_PERIOD = 10_000;
 
 export type ActionStatus = 'pending' | 'running' | 'complete' | 'aborted' | 'failed';
 
@@ -29,8 +35,7 @@ export type ActionState = BaseActionState | FailedActionState;
 type BaseActionUpdate = Partial<Pick<BaseActionState, 'status' | 'abort' | 'executed'>>;
 
 export type ActionStateUpdate =
-  | BaseActionUpdate
-  | (Omit<BaseActionUpdate, 'status'> & { status: 'failed'; error: string });
+  BaseActionUpdate | (Omit<BaseActionUpdate, 'status'> & { status: 'failed'; error: string });
 
 type ActionsMap = MapStore<Record<string, ActionState>>;
 
@@ -41,7 +46,10 @@ export class ActionRunner {
 
   actions: ActionsMap = map({});
 
-  constructor(webcontainerPromise: Promise<WebContainer>, writeToBoltTerminal: (data: string) => void = () => undefined) {
+  constructor(
+    webcontainerPromise: Promise<WebContainer>,
+    writeToBoltTerminal: (data: string) => void = () => undefined,
+  ) {
     this.#webcontainer = webcontainerPromise;
     this.#writeToBoltTerminal = writeToBoltTerminal;
   }
@@ -153,13 +161,9 @@ export class ActionRunner {
           console.log(data);
           writeToBoltTerminal(data);
 
-          readinessBuffer = (readinessBuffer + data).slice(-4_000);
+          readinessBuffer = appendServerOutput(readinessBuffer, data);
 
-          if (
-            /\bready\b|\blistening\b|\bserver (?:is )?running\b|\blocal:\s*https?:\/\/|compiled successfully|watching for file changes/i.test(
-              readinessBuffer,
-            )
-          ) {
+          if (isServerReadyOutput(readinessBuffer)) {
             resolveServerReady?.();
             resolveServerReady = undefined;
           }
@@ -169,15 +173,20 @@ export class ActionRunner {
 
     const processExit = process.exit.then((exitCode) => ({ type: 'exit' as const, exitCode }));
     let startupTimeout: ReturnType<typeof setTimeout> | undefined;
-    const outcomes: Array<Promise<{ type: 'exit'; exitCode: number } | { type: 'ready' } | { type: 'startup-timeout' }>> = [
-      processExit,
-      serverReady.then(() => ({ type: 'ready' as const })),
-    ];
+    const outcomes: Array<
+      Promise<{ type: 'exit'; exitCode: number } | { type: 'ready' } | { type: 'startup-timeout' }>
+    > = [processExit, serverReady.then(() => ({ type: 'ready' as const }))];
 
     if (isServerStartupCommand(action.content)) {
       outcomes.push(
         new Promise((resolve) => {
-          startupTimeout = setTimeout(() => resolve({ type: 'startup-timeout' }), SERVER_STARTUP_GRACE_PERIOD);
+          const startupStartedAt = Date.now();
+
+          startupTimeout = setTimeout(() => {
+            if (shouldFinishServerStartup(action.content, Date.now() - startupStartedAt)) {
+              resolve({ type: 'startup-timeout' });
+            }
+          }, SERVER_STARTUP_GRACE_PERIOD);
         }),
       );
     }
@@ -247,10 +256,4 @@ export class ActionRunner {
 
     this.actions.setKey(id, { ...actions[id], ...newState });
   }
-}
-
-function isServerStartupCommand(command: string) {
-  return /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev|start|serve|watch)\b|\b(?:vite|next|astro|webpack)\s+(?:dev|start|serve)\b/i.test(
-    command,
-  );
 }
