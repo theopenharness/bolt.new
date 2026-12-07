@@ -38,8 +38,8 @@ interface EditorPanelProps {
 }
 
 const MAX_TERMINALS = 3;
-const DEFAULT_TERMINAL_SIZE = 25;
-const DEFAULT_EDITOR_SIZE = 100 - DEFAULT_TERMINAL_SIZE;
+const DEFAULT_TERMINAL_HEIGHT = 140;
+const TERMINAL_HEIGHT_EXTRA = 35;
 
 const editorSettings: EditorSettings = { tabSize: 2 };
 
@@ -109,8 +109,12 @@ export const EditorPanel = memo(
 
       if (!showTerminal && !isCollapsed) {
         terminal.collapse();
-      } else if (showTerminal && isCollapsed) {
-        terminal.resize(DEFAULT_TERMINAL_SIZE);
+      } else if (showTerminal) {
+        const targetHeight = getPromptBoxHeight();
+
+        if (isCollapsed || terminal.getSize().inPixels < targetHeight) {
+          terminal.resize(`${targetHeight}px`);
+        }
       }
 
       terminalToggledByShortcut.current = false;
@@ -144,7 +148,7 @@ export const EditorPanel = memo(
 
     return (
       <Group orientation="vertical">
-        <Panel defaultSize={showTerminal ? DEFAULT_EDITOR_SIZE : 100} minSize={20}>
+        <Panel defaultSize={showTerminal ? '75%' : '100%'} minSize={20}>
           <Group orientation="horizontal">
             <Panel defaultSize={20} minSize={10} collapsible>
               <div className="flex flex-col border-r border-bolt-elements-borderColor h-full">
@@ -202,8 +206,8 @@ export const EditorPanel = memo(
         <Separator />
         <Panel
           panelRef={terminalPanelRef}
-          defaultSize={showTerminal ? DEFAULT_TERMINAL_SIZE : 0}
-          minSize={10}
+          defaultSize={showTerminal ? `${DEFAULT_TERMINAL_HEIGHT}px` : '0px'}
+          minSize="10px"
           collapsible
           onResize={(size) => {
             if (!terminalToggledByShortcut.current) {
@@ -318,3 +322,9 @@ export const EditorPanel = memo(
     );
   },
 );
+
+function getPromptBoxHeight() {
+  const promptBox = document.querySelector<HTMLElement>('[data-chat-prompt-box]');
+
+  return Math.round(promptBox?.getBoundingClientRect().height ?? DEFAULT_TERMINAL_HEIGHT) + TERMINAL_HEIGHT_EXTRA;
+}
