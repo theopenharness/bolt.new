@@ -30,9 +30,73 @@ interface BaseChatProps {
   onProviderChange?: (provider: AIProvider) => void;
 }
 
-const EXAMPLE_PROMPTS = [
-  { text: 'Build a todo app in React using Tailwind' },
-  { text: 'Build a simple blog using Astro' },
+const EXAMPLE_PROMPTS: { text: string; prompt?: string }[] = [
+  {
+    text: 'Build a todo app in React using Tailwind',
+    prompt: `Build a complete, polished, and fully functional todo app in React using Vite and Tailwind CSS.
+
+**Tech Stack**
+- React and Vite project
+- Tailwind CSS for all styling and responsive layout
+- Lucide icons for UI actions
+- Clean component-based structure with reusable components for the sidebar, task list, task editor, filters, and statistics
+
+**Core Features**
+- Create, edit, complete/uncomplete, and delete tasks
+- Each task should support: title, optional description/notes, a category/project, a priority (Low, Medium, High), a due date, and a completion status
+- Inline quick-add input and a dedicated form/modal for adding and editing full task details
+- Filter tasks by status (All, Active, Completed), category, and priority
+- Search tasks by title and description
+- Sort tasks by due date, priority, or creation date
+- Show overdue tasks clearly with visual indicators, and show "due today" highlights
+- Categories/projects list in a sidebar with counts, plus the ability to add a new category
+- Dashboard statistics: total tasks, completed tasks, active tasks, overdue tasks, and overall completion percentage with a progress bar
+- Bulk actions such as clearing completed tasks
+- Empty states for no tasks, no search results, and no completed tasks
+
+**Persistence and Data**
+- Persist all tasks and categories in \`localStorage\` so data survives page reloads
+- Seed the app with a small set of realistic sample tasks on first load if no saved data exists
+- Load saved data safely with fallback defaults if stored data is missing or invalid
+
+**UX and Design**
+- Modern, clean, professional productivity-app design — no generic placeholder styling, no emojis in the UI
+- Fully responsive layout that works well on mobile and desktop
+- Support a dark mode toggle that persists in \`localStorage\`
+- Smooth micro-interactions for adding, completing, and deleting tasks, plus subtle transitions when filtering
+- Keyboard support: Enter to submit the add/edit form, Escape to cancel editing
+- Accessible controls with clear labels, focus states, and sufficient color contrast
+- Priority and status should be recognizable by both color and text/icon, not color alone
+
+**Deliverable**
+- Deliver a runnable Vite project with the full source code, correctly configured Tailwind setup, and the dev server running without errors
+- Do not leave placeholder text, TODO comments, or non-functional buttons`,
+  },
+  {
+    text: 'Build a simple blog using Astro',
+    prompt: `Build a simple, polished, production-ready blog using Astro with TypeScript. Create a complete static site with no backend or database.
+
+Requirements:
+
+- Set up a modern Astro project with a clean, maintainable file structure using layouts, reusable components, and Content Collections.
+- Define a typed \`blog\` content collection for Markdown/MDX posts in \`src/content/blog\`, with fields for title, description, publication date, updated date, tags, and draft status.
+- Create at least six realistic sample blog posts with properly formatted Markdown, headings, lists, links, blockquotes, images or visual placeholders, and fenced code blocks with syntax highlighting.
+- Build these pages and routes:
+  - Home page with a hero section, featured post, and recent posts
+  - Blog index with all posts, search, and filtering by tag
+  - Individual blog post pages generated with \`getStaticPaths\`
+  - About page
+  - Tags index and individual tag pages
+  - Custom 404 page
+- Add a consistent layout with responsive header, navigation, mobile menu, footer, and automatic active-link styling.
+- Use a clean editorial design with strong typography, comfortable reading width, subtle spacing and borders, and both light and dark modes. Persist the theme choice and respect the user's system preference initially.
+- On individual posts, show publication date, updated date when present, reading time, and tags; exclude drafts from production listings; sort posts newest-first.
+- Add SEO support including page titles, descriptions, canonical URLs, Open Graph/Twitter metadata, and a reusable SEO/head component.
+- Generate an RSS feed and sitemap using official Astro integrations.
+- Make the site fully responsive and accessible with semantic HTML, keyboard-visible focus states, sufficient contrast, descriptive alt text, and support for reduced-motion preferences.
+- Keep the implementation simple and dependency-light. Prefer Astro, TypeScript, and Tailwind CSS if already available, otherwise use clean scoped CSS with variables.
+- Ensure \`npm install\`, \`npm run dev\`, and \`npm run build\` all work successfully, and verify the production build passes without errors.`,
+  },
   { text: 'Create a cookie consent form using Material UI' },
   { text: 'Make a space invaders game' },
   { text: 'How do I center a div?' },
@@ -215,7 +279,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                       <button
                         key={index}
                         onClick={(event) => {
-                          sendMessage?.(event, examplePrompt.text);
+                          sendMessage?.(event, examplePrompt.prompt ?? examplePrompt.text);
                         }}
                         className="group flex items-center w-full gap-2 justify-center bg-transparent text-bolt-elements-textTertiary hover:text-bolt-elements-textPrimary transition-theme"
                       >
