@@ -27,6 +27,7 @@ dist-ssr
 .react-router
 worker-types.d.ts
 .env*
+!.env.example
 *.vars
 .wrangler
 _worker.bundle
