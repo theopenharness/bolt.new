@@ -1,0 +1,15 @@
+.git
+.github
+.agents
+node_modules
+build
+dist
+dist-ssr
+.react-router
+.wrangler
+.cache
+.env
+.env.*
+!.env.example
+*.vars
+worker-types.d.ts
