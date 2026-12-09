@@ -1,4 +1,5 @@
 export interface ModelEnvironment {
+  OLLAMA_ENABLED?: string;
   OLLAMA_ENDPOINT?: string;
   OLLAMA_BASE_URL?: string;
   OLLAMA_MODEL?: string;
@@ -24,6 +25,16 @@ export const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
 export const DEFAULT_OLLAMA_MODEL = 'qwen2.5-coder:7b';
 export const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const DEFAULT_OPENROUTER_MODEL = 'openai/gpt-4o-mini';
+
+export function isOllamaEnabled(processEnv: ModelEnvironment, cloudflareEnv: ModelEnvironment): boolean {
+  const value = processEnv.OLLAMA_ENABLED ?? cloudflareEnv.OLLAMA_ENABLED;
+
+  if (value === undefined) {
+    return true;
+  }
+
+  return !['false', '0', 'off', 'no'].includes(value.trim().toLowerCase());
+}
 
 export function applyModelEnvironment(
   target: Record<string, string | undefined>,

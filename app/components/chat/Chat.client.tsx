@@ -21,14 +21,20 @@ const toastAnimation = cssTransition({
 
 const logger = createScopedLogger('Chat');
 
-export function Chat() {
+export function Chat({ ollamaEnabled = true }: { ollamaEnabled?: boolean }) {
   renderLogger.trace('Chat');
 
   const { ready, initialMessages, storeMessageHistory } = useChatHistory();
 
   return (
     <>
-      {ready && <ChatImpl initialMessages={initialMessages} storeMessageHistory={storeMessageHistory} />}
+      {ready && (
+        <ChatImpl
+          initialMessages={initialMessages}
+          storeMessageHistory={storeMessageHistory}
+          ollamaEnabled={ollamaEnabled}
+        />
+      )}
       <ToastContainer
         closeButton={({ closeToast }) => {
           return (
@@ -63,16 +69,24 @@ export function Chat() {
 interface ChatProps {
   initialMessages: UIMessage[];
   storeMessageHistory: (messages: UIMessage[]) => Promise<void>;
+  ollamaEnabled: boolean;
 }
 
-export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProps) => {
+export const ChatImpl = memo(({ initialMessages, storeMessageHistory, ollamaEnabled }: ChatProps) => {
   useShortcuts();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [provider, setProvider] = useState<AIProvider>('ollama');
+  const [provider, setProvider] = useState<AIProvider>(ollamaEnabled ? 'ollama' : 'openrouter');
   const providerRef = useRef(provider);
 
   useEffect(() => {
+    if (!ollamaEnabled) {
+      providerRef.current = 'openrouter';
+      setProvider('openrouter');
+
+      return;
+    }
+
     try {
       const savedProvider = window.localStorage.getItem('bolt.aiProvider');
 
@@ -81,9 +95,9 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
         setProvider(savedProvider);
       }
     } catch {
-      // Use Ollama when browser storage is unavailable.
+      // Keep the default provider when browser storage is unavailable.
     }
-  }, []);
+  }, [ollamaEnabled]);
 
   const changeProvider = (nextProvider: AIProvider) => {
     providerRef.current = nextProvider;
@@ -271,6 +285,7 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
         });
       }}
       provider={provider}
+      ollamaEnabled={ollamaEnabled}
       onProviderChange={changeProvider}
     />
   );

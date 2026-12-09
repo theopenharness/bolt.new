@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs } from 'react-router';
 import { cloudflareContext } from '~/lib/cloudflare-context';
 import { streamText } from '~/lib/.server/llm/stream-text';
+import { isOllamaEnabled } from '~/lib/llm/environment';
 import { resolveAIProvider } from '~/lib/llm/provider';
 import { stripIndents } from '~/utils/stripIndent';
 
@@ -14,7 +15,9 @@ async function enhancerAction({ context, request }: ActionFunctionArgs) {
     provider?: unknown;
   };
 
-  const provider = resolveAIProvider(requestedProvider);
+  const env = context.get(cloudflareContext).env;
+  const processEnv = typeof process === 'undefined' ? {} : process.env;
+  const provider = resolveAIProvider(requestedProvider, isOllamaEnabled(processEnv, env));
 
   if (!provider) {
     return new Response('Unsupported AI provider.', { status: 400 });
@@ -42,7 +45,7 @@ async function enhancerAction({ context, request }: ActionFunctionArgs) {
           id: 'prompt-enhancer',
         },
       ],
-      context.get(cloudflareContext).env,
+      env,
       undefined,
       provider,
     );

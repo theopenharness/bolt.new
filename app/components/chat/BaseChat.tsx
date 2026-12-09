@@ -27,6 +27,7 @@ interface BaseChatProps {
   handleInputChange?: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
   enhancePrompt?: () => void;
   provider?: AIProvider;
+  ollamaEnabled?: boolean;
   onProviderChange?: (provider: AIProvider) => void;
 }
 
@@ -117,11 +118,12 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
       promptEnhanced = false,
       messages,
       input = '',
+      ollamaEnabled = true,
       sendMessage,
       handleInputChange,
       enhancePrompt,
       handleStop,
-      provider = 'ollama',
+      provider = ollamaEnabled ? 'ollama' : 'openrouter',
       onProviderChange = () => undefined,
     },
     ref,
@@ -235,7 +237,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                         }}
                         className="max-w-36 cursor-pointer rounded-md border border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 px-2 py-1 text-xs text-bolt-elements-textSecondary focus:outline-none focus:ring-1 focus:ring-bolt-elements-borderColorActive"
                       >
-                        <option value="ollama">Ollama (local)</option>
+                        {ollamaEnabled && <option value="ollama">Ollama (local)</option>}
                         <option value="openrouter">OpenRouter</option>
                       </select>
                       <IconButton

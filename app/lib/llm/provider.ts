@@ -6,10 +6,14 @@ export function isAIProvider(value: unknown): value is AIProvider {
   return AI_PROVIDERS.includes(value as AIProvider);
 }
 
-export function resolveAIProvider(value: unknown): AIProvider | undefined {
+export function resolveAIProvider(value: unknown, ollamaEnabled = true): AIProvider | undefined {
   if (value === undefined) {
-    return 'ollama';
+    return ollamaEnabled ? 'ollama' : 'openrouter';
   }
 
-  return isAIProvider(value) ? value : undefined;
+  if (!isAIProvider(value) || (value === 'ollama' && !ollamaEnabled)) {
+    return undefined;
+  }
+
+  return value;
 }

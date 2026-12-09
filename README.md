@@ -18,6 +18,10 @@ Bolt combines AI models with an in-browser development environment powered by [S
 
 The AI can work with the project files, package manager, terminal, server, and browser console. This lets it handle tasks across the development process, from creating a project to preparing it for deployment.
 
+## AI provider configuration
+
+Set `OLLAMA_ENABLED=false` in `.env` to disable the local Ollama provider. Ollama is enabled by default. When disabled, it is removed from the provider selector and requests that explicitly select Ollama are rejected; OpenRouter remains available when configured.
+
 ## Tips for better results
 
 - **Name your tools and framework.** Include the framework, libraries, and styling tools you want Bolt to use in your first prompt.
